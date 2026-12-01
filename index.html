@@ -58,7 +58,7 @@
     }
     .title-row {
       display: flex;
-      align-items: baseline;
+      align-items: flex-start;
       justify-content: space-between;
       gap: 12px;
       margin-bottom: 10px;
@@ -381,12 +381,54 @@
     @media (prefers-reduced-motion: reduce) {
       .sheet, .menu, .backdrop, .toast { transition: none; }
     }
+
+    .title-block { min-width: 0; }
+    .sync-status {
+      margin-top: 2px;
+      font-size: .75rem;
+      color: var(--muted);
+      min-height: 1em;
+      line-height: 1.2;
+    }
+    .sync-status.ok { color: var(--plan); }
+    .sync-status.err { color: var(--danger); }
+    .sync-status.syncing { color: var(--inbox); }
+    .sync-panel ol { margin: 0 0 12px; padding-left: 1.2em; color: var(--muted); font-size: .88rem; }
+    .sync-panel ol li { margin: 0 0 6px; }
+    .sync-panel a { color: var(--ink); }
+    .sync-panel input, .sync-panel textarea {
+      width: 100%;
+      min-height: 48px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font: inherit;
+      font-size: 16px;
+      background: #fff;
+      margin: 0 0 8px;
+    }
+    .sync-link-box {
+      word-break: break-all;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: .82rem;
+      margin: 0 0 8px;
+    }
+    .qr-box { margin: 8px auto 12px; width: 180px; height: 180px; }
+    .qr-box svg { width: 180px; height: 180px; display: block; }
+    .connected-block, .setup-block { display: none; }
+    .connected-block.show, .setup-block.show { display: block; }
   </style>
 </head>
 <body>
   <div class="top">
     <div class="title-row">
-      <h1>Матрица</h1>
+      <div class="title-block">
+        <h1>Матрица</h1>
+        <div class="sync-status" id="syncStatus" hidden></div>
+      </div>
       <button type="button" class="menu-btn" id="menuBtn" aria-label="Ещё">⋯</button>
     </div>
     <form class="add-form" id="addForm" autocomplete="off">
@@ -459,21 +501,59 @@
   <div class="menu" id="menu" role="dialog" aria-modal="true" aria-labelledby="menuTitle" hidden>
     <div class="grabber"></div>
     <h2 id="menuTitle">Ещё</h2>
+    <button type="button" class="row" id="openSyncBtn">Синхронизация</button>
     <button type="button" class="row" id="exportBtn">Скачать копию (JSON)</button>
     <button type="button" class="row" id="copyBtn">Скопировать копию</button>
     <button type="button" class="row" id="importBtn">Загрузить копию</button>
-    <p class="help">Чтобы открывать как приложение на iPhone: в Safari нажмите «Поделиться», затем «На экран Домой». Задачи хранятся только на этом устройстве — копию лучше иногда сохранять.</p>
+    <p class="help">Чтобы открывать как приложение на iPhone: в Safari нажмите «Поделиться», затем «На экран Домой». Копию задач лучше иногда сохранять.</p>
     <div class="actions" style="margin-top:12px">
       <button type="button" class="sheet-btn" id="closeMenu">Закрыть</button>
+    </div>
+  </div>
+
+  <div class="menu sync-panel" id="syncPanel" role="dialog" aria-modal="true" aria-labelledby="syncTitle" hidden>
+    <div class="grabber"></div>
+    <h2 id="syncTitle">Синхронизация</h2>
+    <div class="setup-block" id="syncSetup">
+      <ol>
+        <li>Откройте таблицу <a id="sheetLink" href="https://docs.google.com/spreadsheets/d/1nwqAezVbU02t4fQnRGfDZwRSUH8hUF26uMmCAEI4s9w/edit" target="_blank" rel="noopener">«Матрица — синхронизация»</a>.</li>
+        <li>Расширения → Apps Script. Нажмите «Скопировать скрипт», удалите пример кода, вставьте и сохраните.</li>
+        <li>Начать развёртывание → Новое развёртывание. Тип: веб-приложение. Выполнять от имени: меня. Кто имеет доступ: все.</li>
+        <li>Развернуть → Разрешить. Скопируйте URL и вставьте его ниже.</li>
+      </ol>
+      <div class="actions" style="margin-bottom:10px">
+        <button type="button" class="sheet-btn" id="copyScriptBtn">Скопировать скрипт</button>
+      </div>
+      <input id="syncUrlInput" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="URL веб-приложения или личная ссылка" aria-label="URL веб-приложения или личная ссылка">
+      <div class="actions">
+        <button type="button" class="sheet-btn" id="connectSyncBtn">Подключить</button>
+      </div>
+    </div>
+    <div class="connected-block" id="syncConnected">
+      <p class="sheet-label">Личная ссылка — откройте её на втором устройстве и в приложении с экрана «Домой»</p>
+      <div class="sync-link-box" id="syncLinkText"></div>
+      <div class="qr-box" id="syncQr" aria-hidden="true"></div>
+      <div class="actions">
+        <button type="button" class="sheet-btn" id="copySyncLinkBtn">Скопировать ссылку</button>
+        <button type="button" class="sheet-btn" id="disconnectSyncBtn">Отключить на этом устройстве</button>
+      </div>
+    </div>
+    <div class="actions" style="margin-top:12px">
+      <button type="button" class="sheet-btn" id="closeSync">Закрыть</button>
     </div>
   </div>
 
   <input type="file" id="importFile" accept=".json,application/json,text/plain" hidden>
   <div class="toast" id="toast" role="status"></div>
 
+  <script src="./sync-core.js"></script>
+  <script src="./qrcode.js"></script>
   <script>
   (function () {
     const KEY = "eisenhower.v1";
+    const SYNC_KEY = "eisenhower.sync.v1";
+    const SHEET_URL = "https://docs.google.com/spreadsheets/d/1nwqAezVbU02t4fQnRGfDZwRSUH8hUF26uMmCAEI4s9w/edit";
+    const PAGE_ORIGIN = (location.origin + location.pathname).replace(/index\.html$/, "");
     const ZONES = [
       { id: "inbox", title: "Входящие", sub: "" },
       { id: "do", title: "Сделать", sub: "Срочно и важно" },
@@ -507,14 +587,20 @@
         if (!raw) return;
         const data = JSON.parse(raw);
         if (!data || !Array.isArray(data.tasks)) return;
-        state.tasks = data.tasks.filter((t) => t && typeof t.text === "string" && ZONE_IDS.includes(t.quadrant)).map((t) => ({
-          id: String(t.id || uid()),
-          text: String(t.text).slice(0, 400),
-          quadrant: t.quadrant,
-          done: !!t.done,
-          created: Number(t.created) || Date.now(),
-          order: Number(t.order) || 0
-        }));
+        state.tasks = data.tasks.filter((t) => t && typeof t.text === "string" && ZONE_IDS.includes(t.quadrant)).map((t) => {
+          const created = Number(t.created) || Date.now();
+          const deletedAt = t.deletedAt ? Number(t.deletedAt) : 0;
+          return {
+            id: String(t.id || uid()),
+            text: String(t.text).slice(0, 400),
+            quadrant: t.quadrant,
+            done: !!t.done,
+            created,
+            order: Number(t.order) || 0,
+            updatedAt: Number(t.updatedAt) || deletedAt || created,
+            deletedAt
+          };
+        });
       } catch (err) {
         console.error(err);
       }
@@ -522,6 +608,7 @@
 
     function save() {
       localStorage.setItem(KEY, JSON.stringify({ version: 1, tasks: state.tasks }));
+      scheduleSync();
     }
 
     function nextOrder(quadrant) {
@@ -531,7 +618,7 @@
 
     function tasksIn(quadrant, done) {
       return state.tasks
-        .filter((t) => t.quadrant === quadrant && !!t.done === done)
+        .filter((t) => !t.deletedAt && t.quadrant === quadrant && !!t.done === done)
         .sort((a, b) => a.order - b.order || a.created - b.created);
     }
 
@@ -607,12 +694,15 @@
     function addTask(text) {
       const clean = text.replace(/\s+/g, " ").trim();
       if (!clean) return false;
+      const ts = Date.now();
       state.tasks.push({
         id: uid(),
         text: clean.slice(0, 400),
         quadrant: "inbox",
         done: false,
-        created: Date.now(),
+        created: ts,
+        updatedAt: ts,
+        deletedAt: 0,
         order: nextOrder("inbox")
       });
       save();
@@ -623,6 +713,7 @@
     function moveTask(id, quadrant, index) {
       const task = findTask(id);
       if (!task || !ZONE_IDS.includes(quadrant)) return;
+      task.updatedAt = Date.now();
       const siblings = tasksIn(quadrant, false).filter((t) => t.id !== id);
       if (task.done) {
         task.quadrant = quadrant;
@@ -641,6 +732,7 @@
       const task = findTask(id);
       if (!task) return;
       task.done = !task.done;
+      task.updatedAt = Date.now();
       if (task.done) {
         const done = tasksIn(task.quadrant, true).filter((t) => t.id !== id);
         task.order = (done.length ? Math.max(...done.map((t) => t.order)) : 1000) + 1;
@@ -656,13 +748,18 @@
       const clean = text.replace(/\s+/g, " ").trim();
       if (!task || !clean) return false;
       task.text = clean.slice(0, 400);
+      task.updatedAt = Date.now();
       save();
       render();
       return true;
     }
 
     function removeTask(id) {
-      state.tasks = state.tasks.filter((t) => t.id !== id);
+      const task = findTask(id);
+      if (!task) return;
+      const ts = Date.now();
+      task.deletedAt = ts;
+      task.updatedAt = ts;
       save();
       render();
     }
@@ -835,10 +932,13 @@
       backdrop.classList.remove("show");
       sheet.classList.remove("show");
       menu.classList.remove("show");
+      document.getElementById("syncPanel").classList.remove("show");
       setTimeout(() => {
         if (!sheet.classList.contains("show")) sheet.hidden = true;
         if (!menu.classList.contains("show")) menu.hidden = true;
-        if (!sheet.classList.contains("show") && !menu.classList.contains("show")) backdrop.hidden = true;
+        const syncPanel = document.getElementById("syncPanel");
+        if (!syncPanel.classList.contains("show")) syncPanel.hidden = true;
+        if (!sheet.classList.contains("show") && !menu.classList.contains("show") && !syncPanel.classList.contains("show")) backdrop.hidden = true;
       }, 200);
       state.selectedId = null;
       document.getElementById("editBox").classList.remove("show");
@@ -972,14 +1072,20 @@
         try {
           const data = JSON.parse(String(reader.result));
           if (!data || !Array.isArray(data.tasks)) throw new Error("bad");
-          const imported = data.tasks.filter((t) => t && typeof t.text === "string" && ZONE_IDS.includes(t.quadrant)).map((t) => ({
-            id: String(t.id || uid()),
-            text: String(t.text).slice(0, 400),
-            quadrant: t.quadrant,
-            done: !!t.done,
-            created: Number(t.created) || Date.now(),
-            order: Number(t.order) || 0
-          }));
+          const imported = data.tasks.filter((t) => t && typeof t.text === "string" && ZONE_IDS.includes(t.quadrant)).map((t) => {
+            const created = Number(t.created) || Date.now();
+            const deletedAt = t.deletedAt ? Number(t.deletedAt) : 0;
+            return {
+              id: String(t.id || uid()),
+              text: String(t.text).slice(0, 400),
+              quadrant: t.quadrant,
+              done: !!t.done,
+              created,
+              order: Number(t.order) || 0,
+              updatedAt: Number(t.updatedAt) || Date.now(),
+              deletedAt
+            };
+          });
           if (!imported.length) {
             toast("В файле нет задач");
             return;
@@ -1001,14 +1107,288 @@
       if (event.key === "Escape") closeOverlays();
     });
 
+
+    const sync = {
+      cfg: null,
+      status: "idle",
+      timer: 0,
+      debounce: 0,
+      inFlight: false,
+      queued: false
+    };
+
+    function loadSyncCfg() {
+      try {
+        const raw = localStorage.getItem(SYNC_KEY);
+        if (!raw) return null;
+        const cfg = JSON.parse(raw);
+        if (cfg && EisenhowerSync.isWebAppUrl(cfg.url) && EisenhowerSync.isValidKey(cfg.key)) return cfg;
+      } catch (e) {}
+      return null;
+    }
+
+    function saveSyncCfg(cfg) {
+      if (cfg) localStorage.setItem(SYNC_KEY, JSON.stringify({ url: cfg.url, key: cfg.key }));
+      else localStorage.removeItem(SYNC_KEY);
+      sync.cfg = cfg;
+    }
+
+    function applyHashConfig() {
+      const parsed = EisenhowerSync.parseSyncLink(location.hash || location.href);
+      if (!parsed) return false;
+      saveSyncCfg(parsed);
+      try {
+        history.replaceState(null, "", location.pathname + location.search);
+      } catch (e) {}
+      return true;
+    }
+
+    function personalLink() {
+      if (!sync.cfg) return "";
+      const base = PAGE_ORIGIN.endsWith("/") ? PAGE_ORIGIN : PAGE_ORIGIN + "/";
+      return EisenhowerSync.makeSyncLink(base.replace(/\/$/, ""), sync.cfg.url, sync.cfg.key);
+    }
+
+    function setSyncStatus(kind, text) {
+      sync.status = kind;
+      const el = document.getElementById("syncStatus");
+      if (!sync.cfg && kind !== "err") {
+        el.hidden = true;
+        el.textContent = "";
+        return;
+      }
+      el.hidden = !text;
+      el.textContent = text || "";
+      el.className = "sync-status" + (kind && kind !== "idle" ? " " + kind : "");
+    }
+
+    async function postSync(payload) {
+      const res = await fetch(sync.cfg.url, {
+        method: "POST",
+        mode: "cors",
+        redirect: "follow",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      });
+      const text = await res.text();
+      let data;
+      try { data = JSON.parse(text); }
+      catch (e) { throw new Error("bad_response"); }
+      return data;
+    }
+
+    function snapshotStamp(tasks) {
+      return tasks.map((t) => t.id + ":" + t.updatedAt + ":" + (t.deletedAt || 0)).sort().join("|");
+    }
+
+    async function syncNow() {
+      if (!sync.cfg) return;
+      if (!navigator.onLine) {
+        setSyncStatus("err", "Офлайн — изменения сохранятся здесь");
+        return;
+      }
+      if (sync.inFlight) {
+        sync.queued = true;
+        return;
+      }
+      sync.inFlight = true;
+      setSyncStatus("syncing", "Синхронизация…");
+      const before = snapshotStamp(state.tasks);
+      try {
+        const result = await postSync({ action: "sync", key: sync.cfg.key, tasks: state.tasks });
+        if (!result || !result.ok) {
+          const err = result && result.error;
+          if (err === "forbidden") setSyncStatus("err", "Нет доступа — откройте личную ссылку");
+          else setSyncStatus("err", "Ошибка синхронизации");
+          return;
+        }
+        const merged = EisenhowerSync.mergeTasks(state.tasks, result.tasks);
+        state.tasks = merged;
+        localStorage.setItem(KEY, JSON.stringify({ version: 1, tasks: state.tasks }));
+        render();
+        setSyncStatus("ok", "Синхронизировано");
+        if (snapshotStamp(state.tasks) !== before && snapshotStamp(state.tasks) !== snapshotStamp(result.tasks || [])) {
+          sync.queued = true;
+        }
+      } catch (e) {
+        setSyncStatus(navigator.onLine ? "err" : "err", navigator.onLine ? "Ошибка синхронизации" : "Офлайн — изменения сохранятся здесь");
+      } finally {
+        sync.inFlight = false;
+        if (sync.queued) {
+          sync.queued = false;
+          syncNow();
+        }
+      }
+    }
+
+    function scheduleSync() {
+      if (!sync.cfg) return;
+      clearTimeout(sync.debounce);
+      sync.debounce = setTimeout(syncNow, 400);
+    }
+
+    function newSyncKey() {
+      const bytes = new Uint8Array(32);
+      crypto.getRandomValues(bytes);
+      let bin = "";
+      bytes.forEach((b) => { bin += String.fromCharCode(b); });
+      return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+    }
+
+    function renderQr(text) {
+      const mount = document.getElementById("syncQr");
+      mount.innerHTML = "";
+      if (typeof qrcode !== "function" || !text) return;
+      let qr = null;
+      for (let n = 3; n <= 12; n++) {
+        try {
+          qr = qrcode(n, "L");
+          qr.addData(text);
+          qr.make();
+          break;
+        } catch (e) { qr = null; }
+      }
+      if (!qr) return;
+      mount.innerHTML = qr.createSvgTag(4, 0);
+    }
+
+    function paintSyncPanel() {
+      const setup = document.getElementById("syncSetup");
+      const connected = document.getElementById("syncConnected");
+      setup.classList.toggle("show", !sync.cfg);
+      connected.classList.toggle("show", !!sync.cfg);
+      if (sync.cfg) {
+        const link = personalLink();
+        document.getElementById("syncLinkText").textContent = link;
+        renderQr(link);
+      }
+    }
+
+    function openSyncPanel() {
+      document.getElementById("menu").classList.remove("show");
+      document.getElementById("menu").hidden = true;
+      paintSyncPanel();
+      openOverlay(document.getElementById("syncPanel"));
+    }
+
+    async function connectFromInput() {
+      const raw = document.getElementById("syncUrlInput").value.trim();
+      if (!raw) {
+        toast("Вставьте URL или личную ссылку");
+        return;
+      }
+      const fromLink = EisenhowerSync.parseSyncLink(raw);
+      if (fromLink) {
+        saveSyncCfg(fromLink);
+        paintSyncPanel();
+        toast("Синхронизация подключена");
+        syncNow();
+        return;
+      }
+      const url = raw.split("#")[0].trim();
+      if (!EisenhowerSync.isWebAppUrl(url)) {
+        toast("Нужен URL веб-приложения Apps Script или личная ссылка");
+        return;
+      }
+      const key = newSyncKey();
+      sync.cfg = { url, key };
+      setSyncStatus("syncing", "Синхронизация…");
+      try {
+        const result = await postSync({ action: "init", key });
+        if (!result || !result.ok) {
+          sync.cfg = loadSyncCfg();
+          if (result && result.error === "already_initialized") {
+            toast("Таблица уже подключена. Откройте личную ссылку с первого устройства");
+          } else {
+            toast("Не удалось подключить. Проверьте URL и доступ «все»");
+          }
+          setSyncStatus("err", "Ошибка синхронизации");
+          return;
+        }
+        saveSyncCfg({ url, key });
+        paintSyncPanel();
+        toast("Синхронизация подключена");
+        await syncNow();
+      } catch (e) {
+        sync.cfg = loadSyncCfg();
+        toast("Не удалось связаться со скриптом");
+        setSyncStatus("err", "Ошибка синхронизации");
+      }
+    }
+
+    document.getElementById("openSyncBtn").addEventListener("click", openSyncPanel);
+    document.getElementById("closeSync").addEventListener("click", closeOverlays);
+    document.getElementById("connectSyncBtn").addEventListener("click", connectFromInput);
+    document.getElementById("syncUrlInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        connectFromInput();
+      }
+    });
+    document.getElementById("copyScriptBtn").addEventListener("click", async () => {
+      try {
+        const res = await fetch("./sync.gs", { cache: "no-cache" });
+        const text = await res.text();
+        await navigator.clipboard.writeText(text);
+        toast("Скрипт скопирован");
+      } catch (e) {
+        toast("Не удалось скопировать скрипт");
+      }
+    });
+    document.getElementById("copySyncLinkBtn").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(personalLink());
+        toast("Ссылка скопирована");
+      } catch (e) {
+        toast("Не удалось скопировать ссылку");
+      }
+    });
+    document.getElementById("disconnectSyncBtn").addEventListener("click", () => {
+      saveSyncCfg(null);
+      setSyncStatus("idle", "");
+      paintSyncPanel();
+      toast("На этом устройстве синхронизация отключена");
+    });
+
+    window.__eisenhowerSyncNow = syncNow;
+
+    function bootSync() {
+      applyHashConfig();
+      sync.cfg = loadSyncCfg();
+      if (sync.cfg) {
+        setSyncStatus("ok", "Синхронизация включена");
+        syncNow();
+      }
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") syncNow();
+      });
+      window.addEventListener("pageshow", () => syncNow());
+      window.addEventListener("focus", () => syncNow());
+      window.addEventListener("online", () => syncNow());
+      window.addEventListener("offline", () => {
+        if (sync.cfg) setSyncStatus("err", "Офлайн — изменения сохранятся здесь");
+      });
+      sync.timer = setInterval(() => {
+        if (document.visibilityState === "visible") syncNow();
+      }, 40000);
+    }
+
     if ("serviceWorker" in navigator) {
+      const hadController = !!navigator.serviceWorker.controller;
       window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js").catch(() => {});
+        navigator.serviceWorker.register("./sw.js").then((reg) => reg.update()).catch(() => {});
+      });
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (hadController && !sessionStorage.getItem("eisenhower-sw-reloaded")) {
+          sessionStorage.setItem("eisenhower-sw-reloaded", "1");
+          location.reload();
+        }
       });
     }
 
     load();
     render();
+    bootSync();
   })();
   </script>
 </body>

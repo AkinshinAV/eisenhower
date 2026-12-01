@@ -1,4 +1,4 @@
-const CACHE = "eisenhower-v1";
+const CACHE = "eisenhower-v2";
 const ASSETS = [
   "./",
   "./index.html",
@@ -6,7 +6,10 @@ const ASSETS = [
   "./icon-192.png",
   "./icon-512.png",
   "./apple-touch-icon.png",
-  "./favicon.png"
+  "./favicon.png",
+  "./sync-core.js",
+  "./qrcode.js",
+  "./sync.gs"
 ];
 
 self.addEventListener("install", (event) => {
