@@ -420,6 +420,9 @@
     .qr-box svg { width: 180px; height: 180px; display: block; }
     .connected-block, .setup-block { display: none; }
     .connected-block.show, .setup-block.show { display: block; }
+
+    .owner-block { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+    #inviteResult { margin-top: 8px; }
   </style>
 </head>
 <body>
@@ -517,7 +520,7 @@
     <div class="setup-block" id="syncSetup">
       <ol>
         <li>Откройте таблицу <a id="sheetLink" href="https://docs.google.com/spreadsheets/d/1nwqAezVbU02t4fQnRGfDZwRSUH8hUF26uMmCAEI4s9w/edit" target="_blank" rel="noopener">«Матрица — синхронизация»</a>.</li>
-        <li>Расширения → Apps Script. Нажмите «Скопировать скрипт», удалите пример кода, вставьте и сохраните.</li>
+        <li>Расширения → Apps Script. Надёжнее <a href="https://raw.githubusercontent.com/AkinshinAV/eisenhower/main/sync.gs" target="_blank" rel="noopener">открыть текст скрипта</a>, выделить всё и скопировать. Удалите пример кода, вставьте и сохраните.</li>
         <li>Начать развёртывание → Новое развёртывание. Тип: веб-приложение. Выполнять от имени: меня. Кто имеет доступ: все.</li>
         <li>Развернуть → Разрешить. Скопируйте URL и вставьте его ниже.</li>
       </ol>
@@ -530,11 +533,28 @@
       </div>
     </div>
     <div class="connected-block" id="syncConnected">
-      <p class="sheet-label">Личная ссылка — откройте её на втором устройстве и в приложении с экрана «Домой»</p>
+      <p class="sheet-label" id="syncLinkLabel">Личная ссылка — откройте её на втором устройстве и в приложении с экрана «Домой»</p>
       <div class="sync-link-box" id="syncLinkText"></div>
       <div class="qr-box" id="syncQr" aria-hidden="true"></div>
       <div class="actions">
         <button type="button" class="sheet-btn" id="copySyncLinkBtn">Скопировать ссылку</button>
+      </div>
+      <div class="owner-block" id="ownerInvite" hidden>
+        <p class="sheet-label">Доступ для коллеги — у него будут свои задачи в этой же таблице</p>
+        <input id="inviteName" type="text" maxlength="40" autocomplete="off" placeholder="Имя коллеги" aria-label="Имя коллеги">
+        <div class="actions" style="margin-bottom:10px">
+          <button type="button" class="sheet-btn" id="inviteBtn">Создать доступ для коллеги</button>
+        </div>
+        <div id="inviteResult" hidden>
+          <p class="sheet-label">Ссылка для <span id="inviteResultName"></span></p>
+          <div class="sync-link-box" id="inviteLinkText"></div>
+          <div class="qr-box" id="inviteQr" aria-hidden="true"></div>
+          <div class="actions">
+            <button type="button" class="sheet-btn" id="copyInviteLinkBtn">Скопировать ссылку коллеге</button>
+          </div>
+        </div>
+      </div>
+      <div class="actions" style="margin-top:10px">
         <button type="button" class="sheet-btn" id="disconnectSyncBtn">Отключить на этом устройстве</button>
       </div>
     </div>
@@ -1128,9 +1148,26 @@
     }
 
     function saveSyncCfg(cfg) {
-      if (cfg) localStorage.setItem(SYNC_KEY, JSON.stringify({ url: cfg.url, key: cfg.key }));
-      else localStorage.removeItem(SYNC_KEY);
+      if (cfg) {
+        localStorage.setItem(SYNC_KEY, JSON.stringify({
+          url: cfg.url,
+          key: cfg.key,
+          role: cfg.role || "",
+          name: cfg.name || "",
+          sheet: cfg.sheet || ""
+        }));
+      } else {
+        localStorage.removeItem(SYNC_KEY);
+      }
       sync.cfg = cfg;
+    }
+
+    function applyServerProfile(result) {
+      if (!sync.cfg || !result) return;
+      if (result.role) sync.cfg.role = result.role;
+      if (result.name) sync.cfg.name = result.name;
+      if (result.sheet) sync.cfg.sheet = result.sheet;
+      saveSyncCfg(sync.cfg);
     }
 
     function applyHashConfig() {
@@ -1202,11 +1239,13 @@
           else setSyncStatus("err", "Ошибка синхронизации");
           return;
         }
+        applyServerProfile(result);
         const merged = EisenhowerSync.mergeTasks(state.tasks, result.tasks);
         state.tasks = merged;
         localStorage.setItem(KEY, JSON.stringify({ version: 1, tasks: state.tasks }));
         render();
         setSyncStatus("ok", "Синхронизировано");
+        if (!document.getElementById("syncPanel").hidden) paintSyncPanel();
         if (snapshotStamp(state.tasks) !== before && snapshotStamp(state.tasks) !== snapshotStamp(result.tasks || [])) {
           sync.queued = true;
         }
@@ -1235,8 +1274,9 @@
       return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
     }
 
-    function renderQr(text) {
-      const mount = document.getElementById("syncQr");
+    function renderQr(text, mountId) {
+      const mount = document.getElementById(mountId || "syncQr");
+      if (!mount) return;
       mount.innerHTML = "";
       if (typeof qrcode !== "function" || !text) return;
       let qr = null;
@@ -1252,15 +1292,64 @@
       mount.innerHTML = qr.createSvgTag(4, 0);
     }
 
+    function makeLinkForKey(key) {
+      if (!sync.cfg) return "";
+      const base = PAGE_ORIGIN.endsWith("/") ? PAGE_ORIGIN : PAGE_ORIGIN + "/";
+      return EisenhowerSync.makeSyncLink(base.replace(/\/$/, ""), sync.cfg.url, key);
+    }
+
     function paintSyncPanel() {
       const setup = document.getElementById("syncSetup");
       const connected = document.getElementById("syncConnected");
       setup.classList.toggle("show", !sync.cfg);
       connected.classList.toggle("show", !!sync.cfg);
+      const ownerBox = document.getElementById("ownerInvite");
+      ownerBox.hidden = !sync.cfg || sync.cfg.role !== "owner";
       if (sync.cfg) {
         const link = personalLink();
+        const label = document.getElementById("syncLinkLabel");
+        if (sync.cfg.name) {
+          label.textContent = "Личная ссылка (" + sync.cfg.name + ") — откройте её на втором устройстве и в приложении с экрана «Домой»";
+        } else {
+          label.textContent = "Личная ссылка — откройте её на втором устройстве и в приложении с экрана «Домой»";
+        }
         document.getElementById("syncLinkText").textContent = link;
-        renderQr(link);
+        renderQr(link, "syncQr");
+      }
+    }
+
+    async function inviteColleague() {
+      if (!sync.cfg || sync.cfg.role !== "owner") {
+        toast("Создавать доступ может только владелец таблицы");
+        return;
+      }
+      const name = EisenhowerSync.sanitizeName(document.getElementById("inviteName").value);
+      if (!name) {
+        toast("Введите имя коллеги");
+        return;
+      }
+      const newKey = newSyncKey();
+      try {
+        const result = await postSync({
+          action: "invite",
+          key: sync.cfg.key,
+          newKey: newKey,
+          name: name
+        });
+        if (!result || !result.ok) {
+          if (result && result.error === "forbidden") toast("Нет права создавать доступ. Обновите скрипт в Apps Script");
+          else if (result && result.error === "bad_action") toast("Сначала обновите скрипт в Apps Script");
+          else toast("Не удалось создать доступ");
+          return;
+        }
+        const link = makeLinkForKey(result.key || newKey);
+        document.getElementById("inviteResultName").textContent = result.name || name;
+        document.getElementById("inviteLinkText").textContent = link;
+        document.getElementById("inviteResult").hidden = false;
+        renderQr(link, "inviteQr");
+        toast("Ссылка для коллеги готова");
+      } catch (e) {
+        toast("Не удалось создать доступ");
       }
     }
 
@@ -1305,7 +1394,7 @@
           setSyncStatus("err", "Ошибка синхронизации");
           return;
         }
-        saveSyncCfg({ url, key });
+        saveSyncCfg({ url, key, role: result.role || "", name: result.name || "", sheet: result.sheet || "" });
         paintSyncPanel();
         toast("Синхронизация подключена");
         await syncNow();
@@ -1346,8 +1435,24 @@
     document.getElementById("disconnectSyncBtn").addEventListener("click", () => {
       saveSyncCfg(null);
       setSyncStatus("idle", "");
+      document.getElementById("inviteResult").hidden = true;
       paintSyncPanel();
       toast("На этом устройстве синхронизация отключена");
+    });
+    document.getElementById("inviteBtn").addEventListener("click", inviteColleague);
+    document.getElementById("inviteName").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        inviteColleague();
+      }
+    });
+    document.getElementById("copyInviteLinkBtn").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(document.getElementById("inviteLinkText").textContent);
+        toast("Ссылка коллеге скопирована");
+      } catch (e) {
+        toast("Не удалось скопировать ссылку");
+      }
     });
 
     window.__eisenhowerSyncNow = syncNow;

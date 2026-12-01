@@ -58,6 +58,14 @@
     return Object.keys(map).map(function (id) { return map[id]; });
   }
 
+
+  function sanitizeName(name) {
+    var s = String(name == null ? "" : name).replace(/\s+/g, " ").trim();
+    s = s.replace(/[\\\/\?\*\[\]:]/g, "").trim();
+    if (s.length > 40) s = s.slice(0, 40).trim();
+    return s;
+  }
+
   function isValidKey(key) {
     return typeof key === "string" && /^[A-Za-z0-9_-]{32,128}$/.test(key);
   }
@@ -102,6 +110,7 @@
     normalizeTask: normalizeTask,
     mergeTasks: mergeTasks,
     winner: winner,
+    sanitizeName: sanitizeName,
     isValidKey: isValidKey,
     isWebAppUrl: isWebAppUrl,
     makeSyncLink: makeSyncLink,
