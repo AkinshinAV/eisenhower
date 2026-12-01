@@ -423,6 +423,36 @@
 
     .owner-block { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
     #inviteResult { margin-top: 8px; }
+
+    .sync-banner, .safari-hint {
+      margin: 0 0 10px;
+      padding: 12px 12px 10px;
+      background: var(--paper);
+      border: 1px solid var(--ink);
+      border-radius: 16px;
+    }
+    .sync-banner h2, .safari-hint h2 {
+      font-family: var(--font-display);
+      font-size: 1.15rem;
+      font-weight: 600;
+      margin: 0 0 4px;
+    }
+    .sync-banner p, .safari-hint p {
+      color: var(--muted);
+      font-size: .86rem;
+      margin: 0 0 10px;
+    }
+    .sync-banner input {
+      width: 100%;
+      min-height: 48px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font: inherit;
+      font-size: 16px;
+      background: #fff;
+      margin: 0 0 8px;
+    }
   </style>
 </head>
 <body>
@@ -433,6 +463,22 @@
         <div class="sync-status" id="syncStatus" hidden></div>
       </div>
       <button type="button" class="menu-btn" id="menuBtn" aria-label="Ещё">⋯</button>
+    </div>
+    <div class="sync-banner" id="syncBanner" hidden>
+      <h2>Вставь ссылку синхронизации</h2>
+      <p>В приложении с экрана «Домой» свой список. Вставьте личную ссылку — задачи подгрузятся из таблицы.</p>
+      <input id="bannerSyncInput" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="Личная ссылка или URL веб-приложения" aria-label="Ссылка синхронизации">
+      <div class="actions">
+        <button type="button" class="sheet-btn" id="bannerSyncBtn">Подключить</button>
+      </div>
+    </div>
+    <div class="safari-hint" id="safariHomeHint" hidden>
+      <h2>Добавьте на экран «Домой»</h2>
+      <p>Сначала добавьте на экран «Домой», затем вставьте эту ссылку в приложении. В Safari и в приложении хранилища разные, поэтому без вставки список в приложении будет пустым.</p>
+      <div class="actions">
+        <button type="button" class="sheet-btn" id="copyHomeLinkBtn">Скопировать ссылку</button>
+        <button type="button" class="sheet-btn" id="dismissHomeHint">Понятно</button>
+      </div>
     </div>
     <form class="add-form" id="addForm" autocomplete="off">
       <input id="newTask" type="text" maxlength="400" enterkeyhint="done" placeholder="Что нужно сделать?" aria-label="Новая задача">
@@ -1170,10 +1216,35 @@
       saveSyncCfg(sync.cfg);
     }
 
+    let openedViaPersonalLink = false;
+
+    function isStandaloneApp() {
+      if (window.navigator.standalone === true) return true;
+      if (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) return true;
+      return false;
+    }
+
+    function isIosBrowser() {
+      const ua = navigator.userAgent || "";
+      if (/iPhone|iPad|iPod/i.test(ua)) return true;
+      if (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) return true;
+      return false;
+    }
+
+    function paintHomeBanners() {
+      const banner = document.getElementById("syncBanner");
+      const hint = document.getElementById("safariHomeHint");
+      const needSetup = !sync.cfg;
+      banner.hidden = !needSetup;
+      const showHint = !needSetup && openedViaPersonalLink && isIosBrowser() && !isStandaloneApp();
+      hint.hidden = !showHint;
+    }
+
     function applyHashConfig() {
       const parsed = EisenhowerSync.parseSyncLink(location.hash || location.href);
       if (!parsed) return false;
       saveSyncCfg(parsed);
+      openedViaPersonalLink = true;
       try {
         history.replaceState(null, "", location.pathname + location.search);
       } catch (e) {}
@@ -1361,7 +1432,10 @@
     }
 
     async function connectFromInput() {
-      const raw = document.getElementById("syncUrlInput").value.trim();
+      return connectFromRaw(document.getElementById("syncUrlInput").value.trim());
+    }
+
+    async function connectFromRaw(raw) {
       if (!raw) {
         toast("Вставьте URL или личную ссылку");
         return;
@@ -1370,8 +1444,9 @@
       if (fromLink) {
         saveSyncCfg(fromLink);
         paintSyncPanel();
+        paintHomeBanners();
         toast("Синхронизация подключена");
-        syncNow();
+        await syncNow();
         return;
       }
       const url = raw.split("#")[0].trim();
@@ -1396,6 +1471,7 @@
         }
         saveSyncCfg({ url, key, role: result.role || "", name: result.name || "", sheet: result.sheet || "" });
         paintSyncPanel();
+        paintHomeBanners();
         toast("Синхронизация подключена");
         await syncNow();
       } catch (e) {
@@ -1437,7 +1513,29 @@
       setSyncStatus("idle", "");
       document.getElementById("inviteResult").hidden = true;
       paintSyncPanel();
+      paintHomeBanners();
       toast("На этом устройстве синхронизация отключена");
+    });
+    document.getElementById("bannerSyncBtn").addEventListener("click", () => {
+      connectFromRaw(document.getElementById("bannerSyncInput").value.trim());
+    });
+    document.getElementById("bannerSyncInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        connectFromRaw(document.getElementById("bannerSyncInput").value.trim());
+      }
+    });
+    document.getElementById("copyHomeLinkBtn").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(personalLink());
+        toast("Ссылка скопирована");
+      } catch (e) {
+        toast("Не удалось скопировать ссылку");
+      }
+    });
+    document.getElementById("dismissHomeHint").addEventListener("click", () => {
+      document.getElementById("safariHomeHint").hidden = true;
+      openedViaPersonalLink = false;
     });
     document.getElementById("inviteBtn").addEventListener("click", inviteColleague);
     document.getElementById("inviteName").addEventListener("keydown", (e) => {
@@ -1460,6 +1558,7 @@
     function bootSync() {
       applyHashConfig();
       sync.cfg = loadSyncCfg();
+      paintHomeBanners();
       if (sync.cfg) {
         setSyncStatus("ok", "Синхронизация включена");
         syncNow();
