@@ -527,6 +527,9 @@
     <p class="sheet-text" id="sheetText"></p>
     <div class="edit-box" id="editBox">
       <textarea id="editInput" maxlength="400" aria-label="Текст задачи"></textarea>
+      <div class="actions" style="margin-top:8px">
+        <button type="button" class="sheet-btn" id="cancelEditBtn">Отмена</button>
+      </div>
     </div>
     <div class="confirm-box" id="confirmBox">
       <p>Удалить эту задачу?</p>
@@ -994,6 +997,19 @@
       });
     }
 
+    function isEditing() {
+      return document.getElementById("editBox").classList.contains("show");
+    }
+
+    function resetEdit() {
+      document.getElementById("editBox").classList.remove("show");
+      document.getElementById("editBtn").textContent = "Изменить текст";
+      const task = state.selectedId ? findTask(state.selectedId) : null;
+      document.getElementById("editInput").value = task ? task.text : "";
+      const input = document.getElementById("editInput");
+      if (document.activeElement === input) input.blur();
+    }
+
     function closeOverlays() {
       backdrop.classList.remove("show");
       sheet.classList.remove("show");
@@ -1006,8 +1022,8 @@
         if (!syncPanel.classList.contains("show")) syncPanel.hidden = true;
         if (!sheet.classList.contains("show") && !menu.classList.contains("show") && !syncPanel.classList.contains("show")) backdrop.hidden = true;
       }, 200);
+      resetEdit();
       state.selectedId = null;
-      document.getElementById("editBox").classList.remove("show");
       document.getElementById("confirmBox").classList.remove("show");
       document.getElementById("sheetMain").style.display = "";
     }
@@ -1018,9 +1034,9 @@
       state.selectedId = id;
       document.getElementById("sheetText").textContent = task.text;
       document.getElementById("editInput").value = task.text;
-      document.getElementById("editBox").classList.remove("show");
       document.getElementById("confirmBox").classList.remove("show");
       document.getElementById("sheetMain").style.display = "";
+      resetEdit();
       document.getElementById("doneBtn").textContent = task.done ? "Вернуть в работу" : "Отметить выполненной";
       const grid = document.getElementById("moveGrid");
       grid.innerHTML = "";
@@ -1088,10 +1104,21 @@
         document.getElementById("editBtn").click();
       }
     });
+    document.getElementById("cancelEditBtn").addEventListener("click", (event) => {
+      event.preventDefault();
+      resetEdit();
+    });
+    sheet.addEventListener("click", (event) => {
+      if (!isEditing()) return;
+      const box = document.getElementById("editBox");
+      const btn = document.getElementById("editBtn");
+      if (box.contains(event.target) || btn === event.target || btn.contains(event.target)) return;
+      resetEdit();
+    });
 
     document.getElementById("deleteBtn").addEventListener("click", () => {
+      resetEdit();
       document.getElementById("sheetMain").style.display = "none";
-      document.getElementById("editBox").classList.remove("show");
       document.getElementById("confirmBox").classList.add("show");
     });
     document.getElementById("cancelDelete").addEventListener("click", () => {
@@ -1170,7 +1197,18 @@
     });
 
     document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") closeOverlays();
+      if (event.key !== "Escape") return;
+      if (isEditing()) {
+        event.preventDefault();
+        resetEdit();
+        return;
+      }
+      if (document.getElementById("confirmBox").classList.contains("show")) {
+        event.preventDefault();
+        document.getElementById("cancelDelete").click();
+        return;
+      }
+      closeOverlays();
     });
 
 
