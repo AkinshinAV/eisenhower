@@ -1,0 +1,1015 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#E3E6E8">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Матрица">
+  <meta name="description" content="Пишите задачи и раскладывайте их по матрице Эйзенхауэра">
+  <title>Матрица Эйзенхауэра</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/png" href="./favicon.png">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+  <style>
+    :root {
+      --plaster: #E3E6E8;
+      --ink: #1F2A28;
+      --paper: #F7F6F3;
+      --muted: #5C6570;
+      --line: #C5C9CC;
+      --do: #A33B32;
+      --plan: #2F5D4A;
+      --delegate: #B7791F;
+      --dropc: #5C6570;
+      --inbox: #3A4348;
+      --danger: #8F2D2C;
+      --shadow: 0 10px 28px rgba(31, 42, 40, .18);
+      --font-ui: "Avenir Next", "Segoe UI", "Helvetica Neue", -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-display: "Iowan Old Style", Palatino, "Palatino Linotype", "Book Antiqua", serif;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      background: var(--plaster);
+      color: var(--ink);
+      font-family: var(--font-ui);
+      font-size: 16px;
+      line-height: 1.35;
+      display: flex;
+      flex-direction: column;
+      min-height: 100dvh;
+      min-height: 100vh;
+      -webkit-tap-highlight-color: transparent;
+    }
+    button, input { font: inherit; color: inherit; }
+    button { -webkit-appearance: none; appearance: none; border: 0; background: none; cursor: pointer; }
+    h1, h2, p { margin: 0; }
+
+    .top {
+      flex: none;
+      padding: calc(10px + var(--safe-top)) 14px 8px;
+    }
+    .title-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+    h1 {
+      font-family: var(--font-display);
+      font-weight: 600;
+      font-size: 1.7rem;
+      letter-spacing: -0.02em;
+    }
+    .menu-btn {
+      min-width: 44px;
+      min-height: 44px;
+      margin: -8px -8px -8px 0;
+      border-radius: 12px;
+      color: var(--muted);
+      font-size: 1.35rem;
+      line-height: 1;
+    }
+    .menu-btn:focus-visible, .add-btn:focus-visible, .task:focus-visible, .sheet-btn:focus-visible {
+      outline: 2px solid var(--ink);
+      outline-offset: 2px;
+    }
+
+    .add-form {
+      display: flex;
+      gap: 8px;
+    }
+    .add-form input {
+      flex: 1;
+      min-width: 0;
+      height: 48px;
+      padding: 0 14px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--paper);
+      font-size: 16px;
+    }
+    .add-form input:focus {
+      outline: 2px solid var(--ink);
+      outline-offset: 0;
+      border-color: var(--ink);
+    }
+    .add-btn {
+      flex: none;
+      height: 48px;
+      padding: 0 16px;
+      border-radius: 14px;
+      background: var(--ink);
+      color: #F7F6F3;
+      font-weight: 600;
+    }
+    .add-btn:active { transform: scale(.98); }
+
+    .inbox {
+      margin-top: 10px;
+      padding: 8px 0 2px;
+    }
+    .inbox-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .inbox h2 {
+      font-family: var(--font-display);
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: var(--inbox);
+    }
+    .count {
+      font-size: .8rem;
+      color: var(--muted);
+    }
+    .inbox .list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 26vh;
+      overflow: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+    }
+    .hint, .empty {
+      color: var(--muted);
+      font-size: .82rem;
+    }
+    .inbox .empty { padding: 4px 0 6px; }
+
+    .matrix {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr 1fr;
+      gap: 8px;
+      min-height: 0;
+      padding: 8px 14px calc(12px + var(--safe-bottom));
+    }
+    .quad {
+      background: var(--paper);
+      border-radius: 18px 18px 12px 12px;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+      box-shadow: inset 0 3px 0 var(--accent);
+    }
+    .quad[data-drop="do"] { --accent: var(--do); }
+    .quad[data-drop="plan"] { --accent: var(--plan); }
+    .quad[data-drop="delegate"] { --accent: var(--delegate); }
+    .quad[data-drop="drop"] { --accent: var(--dropc); }
+    .quad-head {
+      padding: 9px 10px 6px;
+      flex: none;
+    }
+    .quad h2 {
+      font-family: var(--font-display);
+      font-size: 1.02rem;
+      font-weight: 600;
+      color: var(--accent);
+      line-height: 1.15;
+    }
+    .quad .sub {
+      display: block;
+      margin-top: 1px;
+      font-family: var(--font-ui);
+      font-size: .7rem;
+      font-weight: 500;
+      color: var(--muted);
+    }
+    .quad .list {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      padding: 0 8px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .quad .empty { padding: 6px 2px; }
+
+    .task {
+      position: relative;
+      background: #fff;
+      border: 1px solid #dddfe1;
+      border-radius: 9px;
+      padding: 9px 10px;
+      min-height: 44px;
+      font-size: .95rem;
+      line-height: 1.3;
+      touch-action: pan-y;
+      user-select: none;
+      -webkit-user-select: none;
+      cursor: grab;
+    }
+    .task.done .text {
+      text-decoration: line-through;
+      color: var(--muted);
+    }
+    .task.placeholder { opacity: .35; }
+    .task.drop-before { box-shadow: inset 0 2px 0 var(--ink); }
+    .zone-over { outline: 2px dashed var(--accent, var(--ink)); outline-offset: -3px; }
+
+    .done-toggle {
+      flex: none;
+      margin-top: 2px;
+      min-height: 36px;
+      padding: 4px 2px;
+      text-align: left;
+      color: var(--muted);
+      font-size: .75rem;
+    }
+    .done-list { display: none; flex-direction: column; gap: 6px; }
+    .done-list.open { display: flex; }
+
+    .ghost {
+      position: fixed;
+      z-index: 40;
+      pointer-events: none;
+      width: var(--w);
+      background: #fff;
+      border: 1px solid #c9cdcf;
+      border-radius: 9px;
+      padding: 9px 10px;
+      font-size: .95rem;
+      box-shadow: var(--shadow);
+      transform: translate(-50%, -120%) rotate(-1.5deg) scale(1.03);
+      opacity: .97;
+    }
+
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(31, 42, 40, .42);
+      z-index: 50;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .18s ease;
+    }
+    .backdrop.show { opacity: 1; pointer-events: auto; }
+
+    .sheet, .menu {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 60;
+      background: var(--paper);
+      border-radius: 20px 20px 0 0;
+      padding: 10px 16px calc(16px + var(--safe-bottom));
+      box-shadow: var(--shadow);
+      transform: translateY(110%);
+      transition: transform .2s ease;
+      max-height: min(88dvh, 640px);
+      overflow: auto;
+    }
+    .sheet.show, .menu.show { transform: translateY(0); }
+    .grabber {
+      width: 36px;
+      height: 4px;
+      border-radius: 4px;
+      background: var(--line);
+      margin: 2px auto 12px;
+    }
+    .sheet-text {
+      font-family: var(--font-display);
+      font-size: 1.15rem;
+      font-weight: 600;
+      margin-bottom: 12px;
+      overflow-wrap: anywhere;
+    }
+    .sheet-label {
+      font-size: .78rem;
+      color: var(--muted);
+      margin: 4px 0 8px;
+    }
+    .move-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .move-btn, .sheet-btn, .menu button.row {
+      min-height: 48px;
+      border-radius: 12px;
+      background: #fff;
+      border: 1px solid var(--line);
+      text-align: left;
+      padding: 8px 12px;
+      width: 100%;
+    }
+    .move-btn strong, .sheet-btn {
+      font-weight: 600;
+    }
+    .move-btn span {
+      display: block;
+      font-size: .72rem;
+      color: var(--muted);
+      font-weight: 500;
+    }
+    .move-btn[data-to="do"] { box-shadow: inset 4px 0 0 var(--do); }
+    .move-btn[data-to="plan"] { box-shadow: inset 4px 0 0 var(--plan); }
+    .move-btn[data-to="delegate"] { box-shadow: inset 4px 0 0 var(--delegate); }
+    .move-btn[data-to="drop"] { box-shadow: inset 4px 0 0 var(--dropc); }
+    .move-btn[data-to="inbox"] { box-shadow: inset 4px 0 0 var(--inbox); grid-column: 1 / -1; }
+    .actions { display: flex; flex-direction: column; gap: 8px; }
+    .sheet-btn.danger { color: var(--danger); }
+    .edit-box { display: none; margin-bottom: 12px; }
+    .edit-box.show { display: block; }
+    .edit-box textarea {
+      width: 100%;
+      min-height: 72px;
+      resize: vertical;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font: inherit;
+      font-size: 16px;
+      background: #fff;
+    }
+    .confirm-box { display: none; }
+    .confirm-box.show { display: block; }
+    .confirm-box p { margin-bottom: 8px; }
+
+    .menu h2 {
+      font-family: var(--font-display);
+      font-size: 1.2rem;
+      margin-bottom: 10px;
+    }
+    .menu .row { margin-bottom: 8px; font-weight: 600; }
+    .menu .help {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: .85rem;
+    }
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(20px + var(--safe-bottom));
+      transform: translateX(-50%) translateY(16px);
+      background: var(--ink);
+      color: #F7F6F3;
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-size: .9rem;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 80;
+      transition: opacity .2s, transform .2s;
+      max-width: calc(100% - 32px);
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    body.dragging { overflow: hidden; touch-action: none; }
+    body.dragging .task { touch-action: none; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .sheet, .menu, .backdrop, .toast { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <div class="title-row">
+      <h1>Матрица</h1>
+      <button type="button" class="menu-btn" id="menuBtn" aria-label="Ещё">⋯</button>
+    </div>
+    <form class="add-form" id="addForm" autocomplete="off">
+      <input id="newTask" type="text" maxlength="400" enterkeyhint="done" placeholder="Что нужно сделать?" aria-label="Новая задача">
+      <button type="submit" class="add-btn">Добавить</button>
+    </form>
+    <section class="inbox" data-drop="inbox" id="inbox">
+      <div class="inbox-head">
+        <h2>Входящие</h2>
+        <span class="count" id="inboxCount"></span>
+      </div>
+      <div class="list" data-list="inbox"></div>
+    </section>
+  </div>
+
+  <main class="matrix">
+    <section class="quad" data-drop="do">
+      <div class="quad-head">
+        <h2>Сделать<span class="sub">Срочно и важно</span></h2>
+      </div>
+      <div class="list" data-list="do"></div>
+    </section>
+    <section class="quad" data-drop="plan">
+      <div class="quad-head">
+        <h2>Запланировать<span class="sub">Важно, не срочно</span></h2>
+      </div>
+      <div class="list" data-list="plan"></div>
+    </section>
+    <section class="quad" data-drop="delegate">
+      <div class="quad-head">
+        <h2>Делегировать<span class="sub">Срочно, не важно</span></h2>
+      </div>
+      <div class="list" data-list="delegate"></div>
+    </section>
+    <section class="quad" data-drop="drop">
+      <div class="quad-head">
+        <h2>Убрать<span class="sub">Не срочно и не важно</span></h2>
+      </div>
+      <div class="list" data-list="drop"></div>
+    </section>
+  </main>
+
+  <div class="backdrop" id="backdrop" hidden></div>
+
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetText" hidden>
+    <div class="grabber"></div>
+    <p class="sheet-text" id="sheetText"></p>
+    <div class="edit-box" id="editBox">
+      <textarea id="editInput" maxlength="400" aria-label="Текст задачи"></textarea>
+    </div>
+    <div class="confirm-box" id="confirmBox">
+      <p>Удалить эту задачу?</p>
+      <div class="actions">
+        <button type="button" class="sheet-btn danger" id="confirmDelete">Удалить</button>
+        <button type="button" class="sheet-btn" id="cancelDelete">Оставить</button>
+      </div>
+    </div>
+    <div id="sheetMain">
+      <p class="sheet-label">Перенести в квадрат</p>
+      <div class="move-grid" id="moveGrid"></div>
+      <div class="actions">
+        <button type="button" class="sheet-btn" id="editBtn">Изменить текст</button>
+        <button type="button" class="sheet-btn" id="doneBtn">Отметить выполненной</button>
+        <button type="button" class="sheet-btn danger" id="deleteBtn">Удалить</button>
+        <button type="button" class="sheet-btn" id="closeSheet">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="menu" id="menu" role="dialog" aria-modal="true" aria-labelledby="menuTitle" hidden>
+    <div class="grabber"></div>
+    <h2 id="menuTitle">Ещё</h2>
+    <button type="button" class="row" id="exportBtn">Скачать копию (JSON)</button>
+    <button type="button" class="row" id="copyBtn">Скопировать копию</button>
+    <button type="button" class="row" id="importBtn">Загрузить копию</button>
+    <p class="help">Чтобы открывать как приложение на iPhone: в Safari нажмите «Поделиться», затем «На экран Домой». Задачи хранятся только на этом устройстве — копию лучше иногда сохранять.</p>
+    <div class="actions" style="margin-top:12px">
+      <button type="button" class="sheet-btn" id="closeMenu">Закрыть</button>
+    </div>
+  </div>
+
+  <input type="file" id="importFile" accept=".json,application/json,text/plain" hidden>
+  <div class="toast" id="toast" role="status"></div>
+
+  <script>
+  (function () {
+    const KEY = "eisenhower.v1";
+    const ZONES = [
+      { id: "inbox", title: "Входящие", sub: "" },
+      { id: "do", title: "Сделать", sub: "Срочно и важно" },
+      { id: "plan", title: "Запланировать", sub: "Важно, не срочно" },
+      { id: "delegate", title: "Делегировать", sub: "Срочно, не важно" },
+      { id: "drop", title: "Убрать", sub: "Не срочно и не важно" }
+    ];
+    const ZONE_IDS = ZONES.map((z) => z.id);
+
+    const state = { tasks: [], openDone: {}, selectedId: null };
+    const addForm = document.getElementById("addForm");
+    const newTask = document.getElementById("newTask");
+    const backdrop = document.getElementById("backdrop");
+    const sheet = document.getElementById("sheet");
+    const menu = document.getElementById("menu");
+    const toastEl = document.getElementById("toast");
+    const importFile = document.getElementById("importFile");
+
+    let toastTimer = 0;
+    let drag = null;
+    let holdTimer = 0;
+
+    function uid() {
+      if (crypto.randomUUID) return crypto.randomUUID();
+      return "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+    }
+
+    function load() {
+      try {
+        const raw = localStorage.getItem(KEY);
+        if (!raw) return;
+        const data = JSON.parse(raw);
+        if (!data || !Array.isArray(data.tasks)) return;
+        state.tasks = data.tasks.filter((t) => t && typeof t.text === "string" && ZONE_IDS.includes(t.quadrant)).map((t) => ({
+          id: String(t.id || uid()),
+          text: String(t.text).slice(0, 400),
+          quadrant: t.quadrant,
+          done: !!t.done,
+          created: Number(t.created) || Date.now(),
+          order: Number(t.order) || 0
+        }));
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function save() {
+      localStorage.setItem(KEY, JSON.stringify({ version: 1, tasks: state.tasks }));
+    }
+
+    function nextOrder(quadrant) {
+      const same = state.tasks.filter((t) => t.quadrant === quadrant && !t.done);
+      return same.length ? Math.max(...same.map((t) => t.order)) + 1 : 1;
+    }
+
+    function tasksIn(quadrant, done) {
+      return state.tasks
+        .filter((t) => t.quadrant === quadrant && !!t.done === done)
+        .sort((a, b) => a.order - b.order || a.created - b.created);
+    }
+
+    function findTask(id) {
+      return state.tasks.find((t) => t.id === id);
+    }
+
+    function toast(text) {
+      toastEl.textContent = text;
+      toastEl.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2200);
+    }
+
+    function taskEl(task, draggingId) {
+      const el = document.createElement("div");
+      el.className = "task" + (task.done ? " done" : "") + (task.id === draggingId ? " placeholder" : "");
+      el.dataset.id = task.id;
+      el.setAttribute("tabindex", "0");
+      el.setAttribute("role", "button");
+      const text = document.createElement("div");
+      text.className = "text";
+      text.textContent = task.text;
+      el.appendChild(text);
+      el.addEventListener("pointerdown", onPointerDown);
+      el.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openSheet(task.id);
+        }
+      });
+      return el;
+    }
+
+    function renderList(quadrant, draggingId) {
+      const root = document.querySelector('[data-list="' + quadrant + '"]');
+      root.innerHTML = "";
+      const active = tasksIn(quadrant, false);
+      const done = tasksIn(quadrant, true);
+      if (!active.length && !done.length) {
+        const empty = document.createElement("p");
+        empty.className = "empty";
+        empty.textContent = quadrant === "inbox"
+          ? "Задача сначала попадёт сюда, потом её можно перенести в квадрат."
+          : "Пока пусто";
+        root.appendChild(empty);
+      }
+      active.forEach((t) => root.appendChild(taskEl(t, draggingId)));
+      if (done.length) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "done-toggle";
+        const open = !!state.openDone[quadrant];
+        btn.textContent = (open ? "Скрыть выполненные" : "Выполненные") + " (" + done.length + ")";
+        btn.addEventListener("click", () => {
+          state.openDone[quadrant] = !state.openDone[quadrant];
+          render();
+        });
+        const wrap = document.createElement("div");
+        wrap.className = "done-list" + (open ? " open" : "");
+        done.forEach((t) => wrap.appendChild(taskEl(t, draggingId)));
+        root.appendChild(btn);
+        root.appendChild(wrap);
+      }
+    }
+
+    function render(draggingId) {
+      ZONE_IDS.forEach((id) => renderList(id, draggingId));
+      const n = tasksIn("inbox", false).length + tasksIn("inbox", true).length;
+      document.getElementById("inboxCount").textContent = n ? String(n) : "";
+    }
+
+    function addTask(text) {
+      const clean = text.replace(/\s+/g, " ").trim();
+      if (!clean) return false;
+      state.tasks.push({
+        id: uid(),
+        text: clean.slice(0, 400),
+        quadrant: "inbox",
+        done: false,
+        created: Date.now(),
+        order: nextOrder("inbox")
+      });
+      save();
+      render();
+      return true;
+    }
+
+    function moveTask(id, quadrant, index) {
+      const task = findTask(id);
+      if (!task || !ZONE_IDS.includes(quadrant)) return;
+      const siblings = tasksIn(quadrant, false).filter((t) => t.id !== id);
+      if (task.done) {
+        task.quadrant = quadrant;
+        task.order = nextOrder(quadrant) + 1000;
+      } else {
+        const at = index == null || index < 0 || index > siblings.length ? siblings.length : index;
+        siblings.splice(at, 0, task);
+        siblings.forEach((t, i) => { t.order = i + 1; });
+        task.quadrant = quadrant;
+      }
+      save();
+      render();
+    }
+
+    function toggleDone(id) {
+      const task = findTask(id);
+      if (!task) return;
+      task.done = !task.done;
+      if (task.done) {
+        const done = tasksIn(task.quadrant, true).filter((t) => t.id !== id);
+        task.order = (done.length ? Math.max(...done.map((t) => t.order)) : 1000) + 1;
+      } else {
+        task.order = nextOrder(task.quadrant);
+      }
+      save();
+      render();
+    }
+
+    function updateText(id, text) {
+      const task = findTask(id);
+      const clean = text.replace(/\s+/g, " ").trim();
+      if (!task || !clean) return false;
+      task.text = clean.slice(0, 400);
+      save();
+      render();
+      return true;
+    }
+
+    function removeTask(id) {
+      state.tasks = state.tasks.filter((t) => t.id !== id);
+      save();
+      render();
+    }
+
+    function zoneFromPoint(x, y) {
+      const stack = document.elementsFromPoint(x, y);
+      for (const node of stack) {
+        if (node.dataset && node.dataset.drop) return node;
+        const found = node.closest && node.closest("[data-drop]");
+        if (found) return found;
+      }
+      return null;
+    }
+
+    function insertIndex(zone, x, y, skipId) {
+      const cards = [...zone.querySelectorAll(".task:not(.placeholder):not(.done)")].filter((el) => el.dataset.id !== skipId);
+      for (let i = 0; i < cards.length; i++) {
+        const r = cards[i].getBoundingClientRect();
+        if (y < r.top + r.height / 2) return i;
+      }
+      return cards.length;
+    }
+
+    function clearDragMarks() {
+      document.querySelectorAll(".zone-over, .drop-before").forEach((el) => {
+        el.classList.remove("zone-over", "drop-before");
+      });
+    }
+
+    function bindDoc() {
+      document.addEventListener("pointermove", onPointerMove, { passive: false });
+      document.addEventListener("pointerup", onPointerUp);
+      document.addEventListener("pointercancel", onPointerUp);
+      document.addEventListener("touchmove", onTouchMove, { passive: false });
+    }
+
+    function unbindDoc() {
+      document.removeEventListener("pointermove", onPointerMove, { passive: false });
+      document.removeEventListener("pointerup", onPointerUp);
+      document.removeEventListener("pointercancel", onPointerUp);
+      document.removeEventListener("touchmove", onTouchMove, { passive: false });
+    }
+
+    function onTouchMove(event) {
+      if (drag && drag.phase === "dragging") event.preventDefault();
+    }
+
+    function onPointerDown(event) {
+      if (event.button != null && event.button !== 0) return;
+      if (event.target.closest("button")) return;
+      const card = event.currentTarget;
+      const id = card.dataset.id;
+      if (!id || drag) return;
+      const start = {
+        x: event.clientX,
+        y: event.clientY,
+        lastX: event.clientX,
+        lastY: event.clientY,
+        id,
+        pointerId: event.pointerId,
+        card
+      };
+      drag = { phase: "pending", start, ghost: null, done: false };
+      bindDoc();
+      holdTimer = setTimeout(() => beginDrag(drag.start.lastX, drag.start.lastY), 220);
+    }
+
+    function beginDrag(x, y) {
+      if (!drag || drag.phase !== "pending") return;
+      clearTimeout(holdTimer);
+      const { id, card, pointerId } = drag.start;
+      const rect = card.getBoundingClientRect();
+      const ghost = document.createElement("div");
+      ghost.className = "ghost";
+      ghost.textContent = findTask(id) ? findTask(id).text : "";
+      ghost.style.setProperty("--w", rect.width + "px");
+      ghost.style.left = x + "px";
+      ghost.style.top = y + "px";
+      document.body.appendChild(ghost);
+      try { card.setPointerCapture(pointerId); } catch (e) {}
+      document.body.classList.add("dragging");
+      card.classList.add("placeholder");
+      drag.phase = "dragging";
+      drag.ghost = ghost;
+      highlight(x, y, id);
+    }
+
+    function onPointerMove(event) {
+      if (!drag || drag.done) return;
+      if (event.pointerId != null && event.pointerId !== drag.start.pointerId) return;
+      drag.start.lastX = event.clientX;
+      drag.start.lastY = event.clientY;
+      const dx = event.clientX - drag.start.x;
+      const dy = event.clientY - drag.start.y;
+      const dist = Math.hypot(dx, dy);
+      if (drag.phase === "pending") {
+        if (dist > 10) {
+          if (Math.abs(dx) > Math.abs(dy) * 1.15 && Math.abs(dx) > 10) {
+            event.preventDefault();
+            beginDrag(event.clientX, event.clientY);
+          } else {
+            endDrag(event, "scroll");
+          }
+        }
+        return;
+      }
+      if (drag.phase === "dragging") {
+        event.preventDefault();
+        drag.ghost.style.left = event.clientX + "px";
+        drag.ghost.style.top = event.clientY + "px";
+        highlight(event.clientX, event.clientY, drag.start.id);
+      }
+    }
+
+    function highlight(x, y, skipId) {
+      clearDragMarks();
+      const zone = zoneFromPoint(x, y);
+      if (!zone) return;
+      zone.classList.add("zone-over");
+      const cards = [...zone.querySelectorAll(".task:not(.placeholder):not(.done)")].filter((el) => el.dataset.id !== skipId);
+      const idx = insertIndex(zone, x, y, skipId);
+      if (cards[idx]) cards[idx].classList.add("drop-before");
+    }
+
+    function endDrag(event, reason) {
+      if (!drag || drag.done) return;
+      const current = drag;
+      current.done = true;
+      clearTimeout(holdTimer);
+      unbindDoc();
+      document.body.classList.remove("dragging");
+      clearDragMarks();
+      if (current.ghost) current.ghost.remove();
+      try { current.start.card.releasePointerCapture(current.start.pointerId); } catch (e) {}
+      const id = current.start.id;
+      const x = event && event.clientX != null ? event.clientX : current.start.lastX;
+      const y = event && event.clientY != null ? event.clientY : current.start.lastY;
+      drag = null;
+      if (current.phase === "dragging") {
+        const zone = zoneFromPoint(x, y);
+        if (zone) {
+          const idx = insertIndex(zone, x, y, id);
+          moveTask(id, zone.dataset.drop, idx);
+        } else {
+          render();
+        }
+        return;
+      }
+      if (reason === "scroll") return;
+      const dist = Math.hypot(x - current.start.x, y - current.start.y);
+      if (dist < 10) openSheet(id);
+    }
+
+    function onPointerUp(event) {
+      if (!drag || drag.done) return;
+      if (event.pointerId != null && event.pointerId !== drag.start.pointerId) return;
+      endDrag(event, "up");
+    }
+
+    function openOverlay(el) {
+      backdrop.hidden = false;
+      el.hidden = false;
+      requestAnimationFrame(() => {
+        backdrop.classList.add("show");
+        el.classList.add("show");
+      });
+    }
+
+    function closeOverlays() {
+      backdrop.classList.remove("show");
+      sheet.classList.remove("show");
+      menu.classList.remove("show");
+      setTimeout(() => {
+        if (!sheet.classList.contains("show")) sheet.hidden = true;
+        if (!menu.classList.contains("show")) menu.hidden = true;
+        if (!sheet.classList.contains("show") && !menu.classList.contains("show")) backdrop.hidden = true;
+      }, 200);
+      state.selectedId = null;
+      document.getElementById("editBox").classList.remove("show");
+      document.getElementById("confirmBox").classList.remove("show");
+      document.getElementById("sheetMain").style.display = "";
+    }
+
+    function openSheet(id) {
+      const task = findTask(id);
+      if (!task) return;
+      state.selectedId = id;
+      document.getElementById("sheetText").textContent = task.text;
+      document.getElementById("editInput").value = task.text;
+      document.getElementById("editBox").classList.remove("show");
+      document.getElementById("confirmBox").classList.remove("show");
+      document.getElementById("sheetMain").style.display = "";
+      document.getElementById("doneBtn").textContent = task.done ? "Вернуть в работу" : "Отметить выполненной";
+      const grid = document.getElementById("moveGrid");
+      grid.innerHTML = "";
+      ZONES.forEach((zone) => {
+        if (zone.id === task.quadrant) return;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "move-btn";
+        btn.dataset.to = zone.id;
+        const strong = document.createElement("strong");
+        strong.textContent = zone.title;
+        btn.appendChild(strong);
+        if (zone.sub) {
+          const span = document.createElement("span");
+          span.textContent = zone.sub;
+          btn.appendChild(span);
+        }
+        btn.addEventListener("click", () => {
+          moveTask(task.id, zone.id);
+          closeOverlays();
+        });
+        grid.appendChild(btn);
+      });
+      openOverlay(sheet);
+    }
+
+    addForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      if (addTask(newTask.value)) {
+        newTask.value = "";
+        newTask.focus();
+      }
+    });
+
+    document.getElementById("menuBtn").addEventListener("click", () => openOverlay(menu));
+    document.getElementById("closeMenu").addEventListener("click", closeOverlays);
+    document.getElementById("closeSheet").addEventListener("click", closeOverlays);
+    backdrop.addEventListener("click", closeOverlays);
+
+    document.getElementById("doneBtn").addEventListener("click", () => {
+      if (!state.selectedId) return;
+      toggleDone(state.selectedId);
+      closeOverlays();
+    });
+
+    document.getElementById("editBtn").addEventListener("click", () => {
+      const box = document.getElementById("editBox");
+      const show = !box.classList.contains("show");
+      box.classList.toggle("show", show);
+      document.getElementById("editBtn").textContent = show ? "Сохранить" : "Изменить текст";
+      if (show) {
+        document.getElementById("editInput").focus();
+        document.getElementById("editInput").setSelectionRange(999, 999);
+      } else if (state.selectedId) {
+        if (updateText(state.selectedId, document.getElementById("editInput").value)) {
+          document.getElementById("sheetText").textContent = findTask(state.selectedId).text;
+          toast("Текст обновлён");
+        }
+      }
+    });
+
+    document.getElementById("editInput").addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        document.getElementById("editBtn").click();
+      }
+    });
+
+    document.getElementById("deleteBtn").addEventListener("click", () => {
+      document.getElementById("sheetMain").style.display = "none";
+      document.getElementById("editBox").classList.remove("show");
+      document.getElementById("confirmBox").classList.add("show");
+    });
+    document.getElementById("cancelDelete").addEventListener("click", () => {
+      document.getElementById("confirmBox").classList.remove("show");
+      document.getElementById("sheetMain").style.display = "";
+    });
+    document.getElementById("confirmDelete").addEventListener("click", () => {
+      if (state.selectedId) removeTask(state.selectedId);
+      closeOverlays();
+    });
+
+    function exportData() {
+      return JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), tasks: state.tasks }, null, 2);
+    }
+
+    document.getElementById("exportBtn").addEventListener("click", () => {
+      const blob = new Blob([exportData()], { type: "application/json" });
+      const a = document.createElement("a");
+      const day = new Date();
+      const stamp = day.getFullYear() + "-" + String(day.getMonth() + 1).padStart(2, "0") + "-" + String(day.getDate()).padStart(2, "0");
+      a.href = URL.createObjectURL(blob);
+      a.download = "eisenhower-" + stamp + ".json";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      toast("Копия скачана");
+    });
+
+    document.getElementById("copyBtn").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(exportData());
+        toast("Копия в буфере обмена");
+      } catch (err) {
+        toast("Не удалось скопировать, скачайте файл");
+      }
+    });
+
+    document.getElementById("importBtn").addEventListener("click", () => importFile.click());
+    importFile.addEventListener("change", () => {
+      const file = importFile.files && importFile.files[0];
+      importFile.value = "";
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(String(reader.result));
+          if (!data || !Array.isArray(data.tasks)) throw new Error("bad");
+          const imported = data.tasks.filter((t) => t && typeof t.text === "string" && ZONE_IDS.includes(t.quadrant)).map((t) => ({
+            id: String(t.id || uid()),
+            text: String(t.text).slice(0, 400),
+            quadrant: t.quadrant,
+            done: !!t.done,
+            created: Number(t.created) || Date.now(),
+            order: Number(t.order) || 0
+          }));
+          if (!imported.length) {
+            toast("В файле нет задач");
+            return;
+          }
+          if (state.tasks.length && !confirm("Заменить все текущие задачи этой копией?")) return;
+          state.tasks = imported;
+          save();
+          render();
+          closeOverlays();
+          toast("Копия загружена");
+        } catch (err) {
+          toast("Не получилось прочитать файл");
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") closeOverlays();
+    });
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+
+    load();
+    render();
+  })();
+  </script>
+</body>
+</html>
